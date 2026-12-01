@@ -1,0 +1,20 @@
+# Least privilege on the network: registered MCP servers, wrapped legacy systems, identity, DNS. Nothing else.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "mcpgw.name" . }}
+  labels: {{- include "mcpgw.labels" . | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels: {{- include "mcpgw.selector" . | nindent 6 }}
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - ports: [{port: 8710, protocol: TCP}]
+  egress:
+    - to: [{namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: {{ .Values.egress.dnsNamespace }}}}}]
+      ports: [{port: 53, protocol: UDP}, {port: 53, protocol: TCP}]
+    - to: [{namespaceSelector: {matchLabels: {{- toYaml .Values.egress.upstreamLabel | nindent 14 }}}}]
+    {{- range concat .Values.egress.legacyCidrs .Values.egress.identityCidrs }}
+    - to: [{ipBlock: {cidr: {{ . }}}}]
+      ports: [{port: 443, protocol: TCP}]
+    {{- end }}

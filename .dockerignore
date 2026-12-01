@@ -1,0 +1,5 @@
+ui/node_modules
+ui/dist
+.git
+**/__pycache__
+reports

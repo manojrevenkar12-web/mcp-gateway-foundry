@@ -1,0 +1,7 @@
+name: bond_risk
+description: Price a bond and its DV01 under a parallel shift.
+inputs: {isin: "bond ISIN", shift_bp: "parallel shift in basis points"}
+steps:
+  - {id: price, tool: fi-analytics.price_bond, args: {isin: "{isin}"}}
+  - {id: dv01, tool: fi-analytics.bond_dv01, args: {isin: "{isin}", shift_bp: "{shift_bp}"}}
+returns: {clean_price: "{price.clean_price}", dv01: "{dv01.dv01}"}

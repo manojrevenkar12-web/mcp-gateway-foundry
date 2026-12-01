@@ -1,0 +1,14 @@
+# Start here to contribute a tool to the gateway. `mcpgw check-tool templates/tool.yaml` lints it.
+# The description is part of the prompt: the model reads it to decide whether to call your tool.
+id: credit-team.credit_spread
+owner: credit-analytics@example.com
+entitlement: FI-ANA            # the licence the data needs; the gateway checks it on every call
+description: >-
+  Credit spread of a bond over its government benchmark, in basis points, with the benchmark used.
+  Use when someone asks how wide a corporate bond trades over government bonds.
+examples:                      # at least three; they train retrieval and become golden queries
+  - spread of this bond over gilts
+  - credit spread XS2193661324
+  - how wide is this corporate bond trading
+args:
+  isin: bond ISIN, for example XS2193661324

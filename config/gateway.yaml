@@ -1,0 +1,50 @@
+# Everything the gateway knows or assumes. It never reads config/world.yaml.
+
+retrieval:
+  max_tools: 5          # never put more than this many tool definitions in front of the model
+  min_tools: 2
+  relative_cut: 0.55    # keep tools scoring at least this share of the best match
+  meta_tool_tokens: 220 # cost of the find_tools / use_tool definitions themselves
+  # Identifiers in a request say a lot about the tool it needs. A tool whose arguments take that kind
+  # of identifier gets this much added to its score.
+  identifier_boost: 0.08
+  identifiers:
+    ric: '\b[A-Z0-9]{1,6}[a-z]?\.(?:L|N|O|DE|T)\b'
+    isin: '\b[A-Z]{2}[A-Z0-9]{9}[0-9]\b'
+    employee_id: '\be\d{3}\b'
+    ticket: '\bINC\d{7}\b'
+
+
+entitlements:
+  # A tool's entitlement can depend on its arguments: real-time equity prices are licensed per exchange.
+  exchange_suffix: {L: LSE, N: NYSE, O: NASDAQ, DE: XETRA, T: TSE}
+  per_exchange_prefix: RT-EQ-
+  # When a user lacks the real-time licence, serve the delayed product instead of refusing.
+  downgrades:
+    - {from_prefix: RT-EQ-, requires: DL-EQ, to_tool: pricing-delayed.delayed_quote}
+  # Fields in tool results and the entitlement each needs. Used by wrappers and by the promotion scan.
+  sensitive_fields:
+    salary: HR-SENSITIVE
+    bonus: HR-SENSITIVE
+    home_address: HR-SENSITIVE
+    contract_value: SALES-CRM
+    bid_rt: RT-EQ
+    ask_rt: RT-EQ
+    last_rt: RT-EQ
+
+promotion:
+  stages: [dev, ptb, pto]          # permit to build, permit to operate
+  lint:
+    min_description_chars: 60
+    require_use_when: true          # the description says when to use the tool
+    require_examples: 3             # example requests, used for retrieval and evals
+    require_arg_docs: true
+  contract_calls: 40
+  max_failure_rate: 0.05
+  max_p95_ms: 1500
+  max_selection_drop: 0.02          # adding the tool may not lower top-1 retrieval on existing golden queries by more than this
+  rereview_on_description_change: true
+
+model:
+  price_in_gbp_per_1k: 0.0025
+  price_out_gbp_per_1k: 0.0100

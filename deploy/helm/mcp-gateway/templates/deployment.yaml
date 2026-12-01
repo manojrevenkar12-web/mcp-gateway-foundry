@@ -1,0 +1,43 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "mcpgw.name" . }}
+  labels: {{- include "mcpgw.labels" . | nindent 4 }}
+spec:
+  replicas: {{ .Values.replicas }}
+  selector:
+    matchLabels: {{- include "mcpgw.selector" . | nindent 6 }}
+  template:
+    metadata:
+      labels: {{- include "mcpgw.selector" . | nindent 8 }}
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "8710"
+        prometheus.io/path: /metrics
+    spec:
+      serviceAccountName: {{ include "mcpgw.name" . }}
+      securityContext: {runAsNonRoot: true, runAsUser: 10001, seccompProfile: {type: RuntimeDefault}}
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: topology.kubernetes.io/zone
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels: {{- include "mcpgw.selector" . | nindent 14 }}
+      containers:
+        - name: gateway
+          image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          ports: [{containerPort: 8710, name: http}]
+          env:
+            - {name: MCPGW_HOST, value: "0.0.0.0"}
+            - {name: MCPGW_OIDC_ISSUER, value: {{ .Values.identity.issuer | quote }}}
+            - {name: MCPGW_ENTITLEMENTS_URL, value: {{ .Values.identity.entitlementsUrl | quote }}}
+            - {name: MCPGW_FROZEN, value: {{ .Values.frozen | quote }}}
+          envFrom:
+            - secretRef: {name: {{ .Values.legacySecrets }}, optional: true}
+          readinessProbe: {httpGet: {path: /health, port: http}, periodSeconds: 5}
+          livenessProbe: {httpGet: {path: /health, port: http}, periodSeconds: 15, failureThreshold: 4}
+          resources: {{- toYaml .Values.resources | nindent 12 }}
+          securityContext: {allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: {drop: [ALL]}}
+          volumeMounts: [{name: tmp, mountPath: /tmp}]
+      volumes: [{name: tmp, emptyDir: {}}]

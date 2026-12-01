@@ -1,0 +1,30 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "mcp-gateway-foundry"
+version = "0.1.0"
+description = "Internal MCP gateway: federation, entitlements, tool retrieval, secure wrappers, Skills, eval-gated promotion"
+requires-python = ">=3.11"
+dependencies = ["numpy", "pyyaml", "scipy", "scikit-learn", "pydantic>=2", "fastapi", "httpx", "uvicorn", "mcp>=1.20,<2"]
+
+[project.optional-dependencies]
+dev = ["pytest", "ruff"]
+
+[project.scripts]
+mcpgw = "mcpgw.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.ruff]
+line-length = 180
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]
+ignore = ["E741"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

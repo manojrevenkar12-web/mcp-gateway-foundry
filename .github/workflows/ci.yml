@@ -1,0 +1,63 @@
+name: ci
+on: [push, pull_request]
+jobs:
+  python:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: pip install -e ".[dev]"
+      - run: ruff check src tests
+      - run: pytest -q
+      - name: gateway serves MCP over HTTP and enforces licences per exchange
+        run: |
+          mcpgw serve & sleep 8
+          curl -sf localhost:8710/health | grep -q '"ok":true'
+          curl -sf localhost:8710/mcp/ -H 'x-user: equity-analyst' -H 'content-type: application/json' \
+            -H 'accept: application/json, text/event-stream' \
+            -d '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"use_tool","arguments":{"tool":"pricing-rt.realtime_quote","arguments":{"ric":"IBM.N"}}}}' \
+            | grep -q 'RT-EQ-NYSE'
+          curl -sf localhost:8710/audit/verify | grep -q '"intact":true'
+      - name: contribution template passes lint
+        run: mcpgw check-tool templates/tool.yaml
+  heldout-lock:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - name: standard library only
+        run: python -I src/mcpgw/lab/lock.py
+  ui:
+    runs-on: ubuntu-latest
+    defaults: {run: {working-directory: ui}}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: {node-version: 20, cache: npm, cache-dependency-path: ui/package-lock.json}
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: azure/setup-helm@v4
+      - uses: hashicorp/setup-terraform@v3
+      - run: helm lint deploy/helm/mcp-gateway
+      - name: egress is limited to registered MCP servers and listed systems
+        run: helm template gw deploy/helm/mcp-gateway --set 'egress.legacyCidrs={198.51.100.0/24}' | grep -q "mcp-gateway/upstream"
+      - run: terraform -chdir=deploy/terraform fmt -check -diff
+      - run: terraform -chdir=deploy/terraform init -backend=false && terraform -chdir=deploy/terraform validate
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -f deploy/docker/Dockerfile -t mcp-gateway:ci .
+      - name: gateway container runs with no network and a read-only root
+        run: |
+          docker run -d --name gw --network none --read-only --tmpfs /tmp -e MCPGW_HOST=127.0.0.1 mcp-gateway:ci
+          sleep 8
+          docker exec gw python -c "import urllib.request,json;print(json.load(urllib.request.urlopen('http://127.0.0.1:8710/health')))"
+          docker exec gw python -c "import mcpgw.lab" 2>/dev/null && echo "lab must not ship in the image" && exit 1 || true

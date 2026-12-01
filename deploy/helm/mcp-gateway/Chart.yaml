@@ -1,0 +1,6 @@
+apiVersion: v2
+name: mcp-gateway
+description: Internal MCP gateway - federation, entitlements, tool retrieval, promotion
+type: application
+version: 0.1.0
+appVersion: "0.1.0"
